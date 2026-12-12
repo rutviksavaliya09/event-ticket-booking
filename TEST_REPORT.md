@@ -6,11 +6,9 @@ Run:
 
 ```powershell
 cd backend
-..\ .venv\Scripts\Activate.ps1
+..\.venv\Scripts\Activate.ps1
 pytest -v
 ```
-
-Record the final pass/fail output here after executing the suite.
 
 ## Backend result
 
@@ -31,3 +29,11 @@ Runtime probes:
 - `GET /api/events` -> 401 without authentication
 - `GET /api/bookings/me` -> 401 without authentication
 - `GET /api/events/search` -> 401 without authentication
+
+## Frontend result
+
+Standalone validation on Node.js v26.15.0:
+
+- `npm run build` -> passed
+- `npm test` -> 1 passed, 0 failed
+- Vite home page at `http://127.0.0.1:5173/` -> HTTP 200

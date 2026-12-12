@@ -57,8 +57,7 @@ traceability:
     status: "completed"
 protocol_violation: false
 errors: []
-warnings:
-  - "Node.js/npm is not available, so frontend npm test/build could not be executed"
+warnings: []
 test_results:
   T006:
     command: "python -m pytest -v"
@@ -66,3 +65,18 @@ test_results:
     failed: 0
     skipped: 0
     failures: []
+  T005:
+    command: "npm run build; npm test"
+    passed: 1
+    failed: 0
+    skipped: 0
+    failures: []
+endpoint_probes:
+  - method: GET
+    path: "http://127.0.0.1:5173/"
+    status: 200
+    result: PASS
+  - method: GET
+    path: "http://127.0.0.1:8000/api/health"
+    status: 200
+    result: PASS

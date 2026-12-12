@@ -12,4 +12,5 @@ node_modules/
 event_ticket.db
 test_event_ticket.db
 *.bundle
+.tsupgrader/
 

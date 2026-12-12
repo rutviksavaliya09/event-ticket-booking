@@ -94,14 +94,14 @@ tasks:
           change_type: "created"
           description: "Auth, events, bookings, and admin UI"
     verification:
-      build_passed: false
+      build_passed: true
       test_results:
         command: "npm test"
-        passed: 0
+        passed: 1
         failed: 0
         skipped: 0
         failures: []
-      notes: "Node.js is not installed in the current environment"
+      notes: "Frontend build and HTTP home-page probe passed"
   - task_id: "T006"
     description: "Create backend tests"
     status: "completed"
