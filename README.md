@@ -84,7 +84,15 @@ npm run build
 
 ## Screenshots
 
-Add screenshots under `screenshots/` after running the application.
+Login and registration screens:
+
+![Login screen](screenshots/login.png)
+
+![Registration screen](screenshots/register.png)
+
+For the submission demo, also capture the signed-in event list, Admin event
+management, and My Bookings after creating your own admin account and test
+booking. Avoid including real passwords or sensitive personal information.
 
 ## Test report
 
@@ -92,7 +100,7 @@ Run `pytest -v` and save the terminal output in `TEST_REPORT.md` before submissi
 
 ## My AI Usage
 
-- **Tool:** GitHub Copilot using Copilot SDK in VS Code
-- **Used for:** Project planning, FastAPI and SQLAlchemy implementation, React/Tailwind UI generation, test creation, and documentation structure.
-- **Human review:** The generated files should be read and run locally. Review authentication and database behavior, verify all test results, add real screenshots, and adjust configuration where needed.
-- **Workflow impact:** AI accelerated repetitive setup and implementation while the project structure remained traceable through test cases and focused commits.
+- **Tool:** GitHub Copilot using Copilot SDK in VS Code.
+- **Used for:** Turning the project plan into implementation steps; generating and refining the FastAPI/SQLAlchemy backend, React/Tailwind frontend, tests, and setup documentation.
+- **Human review:** I reviewed and ran the application, tested both admin and user flows, and checked the backend and frontend test results. I also reviewed and adjusted generated code when tests exposed setup or behavior issues.
+- **Workflow impact:** AI sped up scaffolding and repetitive implementation. Running the tests and exercising the user flows helped me verify and correct the generated code rather than accepting it without review.
