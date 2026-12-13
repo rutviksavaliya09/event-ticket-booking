@@ -37,5 +37,5 @@ Runtime probes:
 Standalone validation on Node.js v26.15.0:
 
 - `npm run build` -> passed
-- `npm test` -> 2 passed, 0 failed
+- `npm test` -> 3 passed, 0 failed
 - Vite home page at `http://127.0.0.1:5173/` -> HTTP 200

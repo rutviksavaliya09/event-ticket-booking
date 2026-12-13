@@ -12,6 +12,8 @@ A full-stack event discovery and ticket booking application built with FastAPI, 
 - Owner-only cancellation before event start
 - Exact, one-time seat restoration
 - Historical ticket price snapshots
+- Responsive event discovery, admin, and booking screens
+- Booking status, sold-out, loading, and empty-state feedback
 
 ## Backend setup
 

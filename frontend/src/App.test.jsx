@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "./api";
 import App from "./App";
 
+const originalWindowStorage = Object.getOwnPropertyDescriptor(window, "localStorage");
+
 vi.mock("./api", () => ({
   default: {
     get: vi.fn(),
@@ -15,8 +17,23 @@ vi.mock("./api", () => ({
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  if (originalWindowStorage) {
+    Object.defineProperty(window, "localStorage", originalWindowStorage);
+  } else {
+    delete window.localStorage;
+  }
   vi.clearAllMocks();
 });
+
+function stubLocalStorage(token) {
+  const storage = {
+    getItem: () => token,
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+  };
+  vi.stubGlobal("localStorage", storage);
+  Object.defineProperty(window, "localStorage", { configurable: true, value: storage });
+}
 
 describe("App", () => {
   beforeEach(() => {
@@ -24,7 +41,7 @@ describe("App", () => {
   });
 
   it("renders the login screen for a signed-out user", () => {
-    vi.stubGlobal("localStorage", { getItem: () => null });
+    stubLocalStorage(null);
     render(<App />);
     expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
   });
@@ -42,19 +59,40 @@ describe("App", () => {
       available_seats: 30,
     };
     api.get.mockResolvedValue({ data: [event] });
-    vi.stubGlobal("localStorage", {
-      getItem: () => token,
-      setItem: vi.fn(),
-      removeItem: vi.fn(),
-    });
+    stubLocalStorage(token);
 
     render(<App />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
 
-    expect(await screen.findByRole("heading", { name: "Edit Event" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Name")).toHaveValue("Jazz Evening");
-    expect(screen.getByLabelText("Available seats")).toHaveValue(30);
+    expect(await screen.findByRole("heading", { name: "Edit event" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Event name *")).toHaveValue("Jazz Evening");
+    expect(screen.getByLabelText("Available seats *")).toHaveValue(30);
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/events", { params: {} }));
+  });
+
+  it("shows event details and disables booking when no seats remain", async () => {
+    const token = "header.eyJyb2xlIjoidXNlciJ9.signature";
+    api.get.mockResolvedValue({
+      data: [{
+        id: 12,
+        event_code: "SOLD-OUT",
+        name: "Late Night Jazz",
+        venue: "Blue Room",
+        category: "Music",
+        event_datetime: "2027-01-02T18:00:00",
+        ticket_price: 450,
+        available_seats: 0,
+      }],
+    });
+    stubLocalStorage(token);
+    expect(window.localStorage.getItem("token")).toBe(token);
+
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Late Night Jazz" })).toBeInTheDocument();
+    expect(screen.getByText("Sold out", { selector: ".seat-count" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sold out" })).toBeDisabled();
+    expect(screen.getByLabelText("Tickets for Late Night Jazz")).toBeDisabled();
   });
 });
