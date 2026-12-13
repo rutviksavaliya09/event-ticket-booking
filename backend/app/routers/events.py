@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, require_admin
 from app.database import get_db
+from app.models.booking import Booking
 from app.models.event import Event
 from app.schemas.events import (
     AddSeatsRequest,
@@ -98,6 +99,14 @@ def search_events(
     return db.scalars(statement.order_by(Event.event_datetime)).all()
 
 
+@router.get("/manage", response_model=list[EventResponse])
+def manage_events(
+    db: Session = Depends(get_db),
+    _: object = Depends(require_admin),
+):
+    return db.scalars(select(Event).order_by(Event.event_datetime)).all()
+
+
 @router.put("/{event_id}", response_model=EventResponse)
 def update_event(
     event_id: int,
@@ -137,6 +146,11 @@ def delete_event(
     event = db.get(Event, event_id)
     if event is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+    if db.scalar(select(Booking.id).where(Booking.event_id == event_id).limit(1)) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete an event with existing bookings",
+        )
     db.delete(event)
     db.commit()
     return None

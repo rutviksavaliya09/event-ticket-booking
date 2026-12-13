@@ -46,13 +46,16 @@ export default function App() {
   const [token, setToken] = useState(window.localStorage.getItem("token"));
   const [role, setRole] = useState(readRole());
   const [view, setView] = useState("events");
+  const [adminSearch, setAdminSearch] = useState("");
   const [authMode, setAuthMode] = useState("login");
   const [authError, setAuthError] = useState("");
   const [authPending, setAuthPending] = useState(false);
   const [message, setMessage] = useState("");
   const [events, setEvents] = useState([]);
+  const [managedEvents, setManagedEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [editingEvent, setEditingEvent] = useState(null);
+  const [viewingEvent, setViewingEvent] = useState(null);
   const [bookingQuantities, setBookingQuantities] = useState({});
   const [pendingAction, setPendingAction] = useState("");
   const [loading, setLoading] = useState(false);
@@ -67,11 +70,14 @@ export default function App() {
   });
 
   useEffect(() => {
-    if (token) {
+    if (token && view === "events") {
       loadEvents();
-      if (view === "bookings") loadBookings();
+    } else if (token && view === "manage" && role === "admin") {
+      loadManagedEvents();
+    } else if (token && view === "bookings") {
+      loadBookings();
     }
-  }, [token, view]);
+  }, [token, view, role]);
 
   async function loadEvents(filtersToUse = filters) {
     setLoading(true);
@@ -92,6 +98,18 @@ export default function App() {
       setBookingQuantities({});
     } catch (error) {
       setMessage(error.response?.data?.detail || "Unable to load events");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadManagedEvents() {
+    setLoading(true);
+    try {
+      const response = await api.get("/api/events/manage");
+      setManagedEvents(response.data);
+    } catch (error) {
+      setMessage(error.response?.data?.detail || "Unable to load managed events");
     } finally {
       setLoading(false);
     }
@@ -176,7 +194,7 @@ export default function App() {
     try {
       await api.delete(`/api/events/${eventId}`);
       setMessage("Event deleted");
-      await loadEvents();
+      await loadManagedEvents();
     } catch (error) {
       setMessage(error.response?.data?.detail || "Delete failed");
     } finally {
@@ -208,8 +226,7 @@ export default function App() {
       }
       formElement.reset();
       setEditingEvent(null);
-      setView("events");
-      await loadEvents();
+      setView("manage");
     } catch (error) {
       setMessage(error.response?.data?.detail || "Could not save event");
     } finally {
@@ -225,6 +242,13 @@ export default function App() {
     setView("admin");
   }
 
+  const filteredManagedEvents = managedEvents.filter((event) => {
+    const search = adminSearch.trim().toLowerCase();
+    if (!search) return true;
+    return [event.name, event.event_code, event.category, event.venue]
+      .some((value) => value.toLowerCase().includes(search));
+  });
+
   async function addSeats(eventId) {
     const seats = Number(window.prompt("Number of seats to add", "10"));
     if (!seats || seats < 1) return;
@@ -232,7 +256,7 @@ export default function App() {
     try {
       await api.post(`/api/events/${eventId}/add-seats`, { seats });
       setMessage("Seats added");
-      await loadEvents();
+      await loadManagedEvents();
     } catch (error) {
       setMessage(error.response?.data?.detail || "Could not add seats");
     } finally {
@@ -312,7 +336,17 @@ export default function App() {
           <nav className="main-nav" aria-label="Main navigation">
             <button className={view === "events" ? "nav-link active" : "nav-link"} onClick={() => { setView("events"); setEditingEvent(null); }}>Explore events</button>
             <button className={view === "bookings" ? "nav-link active" : "nav-link"} onClick={() => setView("bookings")}>My bookings</button>
-            {role === "admin" && <button className={view === "admin" ? "nav-link active" : "nav-link"} onClick={() => setView("admin")}>Manage events</button>}
+            {role === "admin" && (
+              <button
+                className={view === "admin" || view === "manage" ? "nav-link active" : "nav-link"}
+                onClick={() => {
+                  setEditingEvent(null);
+                  setView("manage");
+                }}
+              >
+                Manage events
+              </button>
+            )}
           </nav>
           <div className="header-account">
             <span className="account-avatar" aria-hidden="true">{role === "admin" ? "A" : "G"}</span>
@@ -353,11 +387,6 @@ export default function App() {
                 <h2>Events worth going out for</h2>
                 <p>Find a date, pick a vibe, make it a night.</p>
               </div>
-              {role === "admin" && (
-                <button className="button button-outline" onClick={() => { setEditingEvent(null); setView("admin"); }}>
-                  <span aria-hidden="true">＋</span> Add an event
-                </button>
-              )}
             </div>
             <div className="filter-panel">
               <div className="filter-topline">
@@ -469,16 +498,133 @@ export default function App() {
                         {pendingAction === `book-${event.id}` ? "Booking..." : event.available_seats === 0 ? "Sold out" : "Get tickets"}
                       </button>
                     </div>
-                    {role === "admin" && (
-                      <div className="admin-actions">
-                        <button onClick={() => startEditingEvent(event)}>Edit</button>
-                        <button onClick={() => addSeats(event.id)} disabled={pendingAction === `seats-${event.id}`}>Add seats</button>
-                        <button className="danger-action" onClick={() => deleteEvent(event.id)} disabled={pendingAction === `delete-${event.id}`}>Delete</button>
-                      </div>
-                    )}
                     </div>
                   </article>
                 ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {view === "manage" && role === "admin" && (
+          <>
+            <section className="page-heading manage-heading">
+              <div>
+                <span className="eyebrow">ADMINISTRATION</span>
+                <h1>Manage events</h1>
+                <p>Review every event and update its details, seats, or status.</p>
+              </div>
+              <button className="button button-primary" onClick={() => { setEditingEvent(null); setView("admin"); }}>
+                <span aria-hidden="true">＋</span> Add event
+              </button>
+            </section>
+            <section className="manage-panel" aria-label="Event management">
+              <div className="manage-toolbar">
+                <label className="manage-search">
+                  <span className="sr-only">Search events</span>
+                  <span aria-hidden="true">⌕</span>
+                  <input
+                    type="search"
+                    placeholder="Search title, venue, or category"
+                    value={adminSearch}
+                    onChange={(event) => setAdminSearch(event.target.value)}
+                  />
+                </label>
+                <span className="manage-count">
+                  {loading ? "Loading events..." : `${filteredManagedEvents.length} ${filteredManagedEvents.length === 1 ? "event" : "events"}`}
+                </span>
+              </div>
+              {loading ? (
+                <div className="manage-loading" role="status">Loading all events...</div>
+              ) : filteredManagedEvents.length === 0 ? (
+                <div className="manage-empty">
+                  <h2>{managedEvents.length === 0 ? "No events yet" : "No matching events"}</h2>
+                  <p>{managedEvents.length === 0 ? "Create your first event to see it listed here." : "Try another search term."}</p>
+                </div>
+              ) : (
+                <div className="manage-table-scroll">
+                  <table className="manage-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Event</th>
+                        <th scope="col">Category</th>
+                        <th scope="col">Start date</th>
+                        <th scope="col">Venue</th>
+                        <th scope="col">Seats</th>
+                        <th scope="col">Ticket price</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredManagedEvents.map((event) => (
+                        <tr key={event.id}>
+                          <td data-label="Event">
+                            <strong>{event.name}</strong>
+                            <span className="manage-event-code">{event.event_code}</span>
+                          </td>
+                          <td data-label="Category">{event.category}</td>
+                          <td data-label="Start date">{formatEventDate(event.event_datetime)}</td>
+                          <td data-label="Venue">{event.venue}</td>
+                          <td data-label="Seats">{event.available_seats}</td>
+                          <td data-label="Ticket price">₹{Number(event.ticket_price).toLocaleString("en-IN")}</td>
+                          <td data-label="Status">
+                            <span className={new Date(event.event_datetime) < new Date() ? "manage-status past" : "manage-status"}>
+                              {new Date(event.event_datetime) < new Date() ? "Past" : "Upcoming"}
+                            </span>
+                          </td>
+                          <td data-label="Actions">
+                            <div className="manage-row-actions">
+                              <button className="table-action view" aria-label={`View ${event.name}`} onClick={() => setViewingEvent(event)}>View</button>
+                              <button className="table-action" aria-label={`Edit ${event.name}`} onClick={() => startEditingEvent(event)}>Edit</button>
+                              <button
+                                className="table-action"
+                                disabled={pendingAction === `seats-${event.id}`}
+                                onClick={() => addSeats(event.id)}
+                              >
+                                {pendingAction === `seats-${event.id}` ? "Adding..." : "Add seats"}
+                              </button>
+                              <button
+                                className="table-action danger"
+                                aria-label={`Delete ${event.name}`}
+                                disabled={pendingAction === `delete-${event.id}`}
+                                onClick={() => deleteEvent(event.id)}
+                              >
+                                {pendingAction === `delete-${event.id}` ? "Deleting..." : "Delete"}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+            {viewingEvent && (
+              <div className="event-dialog-backdrop" onClick={() => setViewingEvent(null)}>
+                <section
+                  className="event-dialog"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="event-dialog-title"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <div className="event-dialog-heading">
+                    <div>
+                      <span className="eyebrow">{viewingEvent.event_code}</span>
+                      <h2 id="event-dialog-title">{viewingEvent.name}</h2>
+                    </div>
+                    <button className="event-dialog-close" aria-label="Close event details" onClick={() => setViewingEvent(null)}>×</button>
+                  </div>
+                  <dl className="event-dialog-details">
+                    <div><dt>Category</dt><dd>{viewingEvent.category}</dd></div>
+                    <div><dt>Date and time</dt><dd>{formatEventDate(viewingEvent.event_datetime)}</dd></div>
+                    <div><dt>Venue</dt><dd>{viewingEvent.venue}</dd></div>
+                    <div><dt>Available seats</dt><dd>{viewingEvent.available_seats}</dd></div>
+                    <div><dt>Ticket price</dt><dd>₹{Number(viewingEvent.ticket_price).toLocaleString("en-IN")}</dd></div>
+                  </dl>
+                </section>
               </div>
             )}
           </>
@@ -559,8 +705,17 @@ export default function App() {
                     className="button button-outline"
                     onClick={() => {
                       setEditingEvent(null);
-                      setView("events");
+                      setView("manage");
                     }}
+                  >
+                    Cancel
+                  </button>
+                )}
+                {!editingEvent && (
+                  <button
+                    type="button"
+                    className="button button-outline"
+                    onClick={() => setView("manage")}
                   >
                     Cancel
                   </button>

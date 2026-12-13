@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
 from app.core.security import create_access_token
+from app.models.booking import Booking
+from app.models.event import Event
 from tests.conftest import auth_header
 
 
@@ -108,3 +110,82 @@ def test_search_filters(client, admin_user):
     assert result.status_code == 200
     assert len(result.json()) == 1
     assert result.json()[0]["event_code"] == "A1"
+
+
+def test_admin_manage_events_includes_past_events_and_is_admin_only(
+    client, admin_user, regular_user, db_session
+):
+    db_session.add(
+        Event(
+            event_code="PAST-1",
+            name="Past Event",
+            venue="Main Hall",
+            category="Music",
+            event_datetime=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1),
+            ticket_price=100,
+            available_seats=0,
+        )
+    )
+    db_session.commit()
+    admin_headers = auth_header(create_access_token(admin_user.id, "admin"))
+    user_headers = auth_header(create_access_token(regular_user.id, "user"))
+
+    response = client.get("/api/events/manage", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert [event["event_code"] for event in response.json()] == ["PAST-1"]
+    assert client.get("/api/events/manage", headers=user_headers).status_code == 403
+
+
+def test_admin_can_delete_event_without_bookings(client, admin_user):
+    headers = auth_header(create_access_token(admin_user.id, "admin"))
+    created = client.post(
+        "/api/events",
+        json={
+            "event_code": "DELETE-1",
+            "name": "Temporary Event",
+            "venue": "Main Hall",
+            "category": "Music",
+            "event_datetime": future_iso(),
+            "ticket_price": 100,
+            "available_seats": 10,
+        },
+        headers=headers,
+    )
+
+    deleted = client.delete(f"/api/events/{created.json()['id']}", headers=headers)
+
+    assert deleted.status_code == 204
+    assert client.get("/api/events", headers=headers).json() == []
+
+
+def test_admin_cannot_delete_event_with_booking(client, admin_user, regular_user, db_session):
+    headers = auth_header(create_access_token(admin_user.id, "admin"))
+    created = client.post(
+        "/api/events",
+        json={
+            "event_code": "DELETE-BOOKED",
+            "name": "Booked Event",
+            "venue": "Main Hall",
+            "category": "Music",
+            "event_datetime": future_iso(),
+            "ticket_price": 100,
+            "available_seats": 10,
+        },
+        headers=headers,
+    )
+    db_session.add(
+        Booking(
+            user_id=regular_user.id,
+            event_id=created.json()["id"],
+            tickets=1,
+            total_price=100,
+        )
+    )
+    db_session.commit()
+
+    deleted = client.delete(f"/api/events/{created.json()['id']}", headers=headers)
+
+    assert deleted.status_code == 409
+    assert deleted.json()["detail"] == "Cannot delete an event with existing bookings"
+    assert len(client.get("/api/events", headers=headers).json()) == 1

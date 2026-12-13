@@ -5,7 +5,7 @@ A full-stack event discovery and ticket booking application built with FastAPI, 
 ## Features
 
 - JWT registration and login
-- Admin-only event creation, update, deletion, and seat additions
+- Admin event management table with all events, search, details, editing, deletion, and seat additions
 - Upcoming-event listing and filtered search
 - Atomic booking and seat decrement
 - User booking history
@@ -40,7 +40,7 @@ python -m app.create_admin
 The command prompts for the admin name, email, and a password of at least 12
 characters (password input is hidden). It creates a new admin account and will
 not promote an existing regular account. Sign in with that account, then use
-the Admin tab to create and manage events.
+the Manage events tab to create and manage events.
 
 ## Frontend setup
 
@@ -76,6 +76,7 @@ npm run build
 | POST | `/api/auth/login` | Public |
 | GET | `/api/events` | Authenticated |
 | GET | `/api/events/search` | Authenticated |
+| GET | `/api/events/manage` | Admin |
 | POST | `/api/events` | Admin |
 | PUT | `/api/events/{id}` | Admin |
 | DELETE | `/api/events/{id}` | Admin |

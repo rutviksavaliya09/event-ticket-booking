@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "./api";
 import App from "./App";
@@ -16,6 +16,7 @@ vi.mock("./api", () => ({
 }));
 
 afterEach(() => {
+  cleanup();
   vi.unstubAllGlobals();
   if (originalWindowStorage) {
     Object.defineProperty(window, "localStorage", originalWindowStorage);
@@ -23,6 +24,7 @@ afterEach(() => {
     delete window.localStorage;
   }
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 function stubLocalStorage(token) {
@@ -46,7 +48,7 @@ describe("App", () => {
     expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
   });
 
-  it("opens an existing event in the edit form for an admin", async () => {
+  it("lists all managed events and opens an existing event in the edit form", async () => {
     const token = "header.eyJyb2xlIjoiYWRtaW4ifQ==.signature";
     const event = {
       id: 8,
@@ -63,12 +65,26 @@ describe("App", () => {
 
     render(<App />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(await screen.findByRole("heading", { name: "Jazz Evening" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit Jazz Evening" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add seats" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Manage events" }));
+    expect(await screen.findByRole("button", { name: "View Jazz Evening" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add seats" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "View Jazz Evening" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("City Hall");
+    fireEvent.click(screen.getByRole("button", { name: "Close event details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Jazz Evening" }));
 
     expect(await screen.findByRole("heading", { name: "Edit event" })).toBeInTheDocument();
     expect(screen.getByLabelText("Event name *")).toHaveValue("Jazz Evening");
     expect(screen.getByLabelText("Available seats *")).toHaveValue(30);
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/events", { params: {} }));
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/events/manage"));
   });
 
   it("shows event details and disables booking when no seats remain", async () => {
@@ -94,5 +110,33 @@ describe("App", () => {
     expect(screen.getByText("Sold out", { selector: ".seat-count" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sold out" })).toBeDisabled();
     expect(screen.getByLabelText("Tickets for Late Night Jazz")).toBeDisabled();
+  });
+
+  it("shows why an event with bookings cannot be deleted", async () => {
+    const token = "header.eyJyb2xlIjoiYWRtaW4ifQ==.signature";
+    const event = {
+      id: 8,
+      event_code: "EVT-8",
+      name: "Jazz Evening",
+      venue: "City Hall",
+      category: "Music",
+      event_datetime: "2027-01-02T18:00:00",
+      ticket_price: 450,
+      available_seats: 30,
+    };
+    api.get.mockResolvedValue({ data: [event] });
+    api.delete.mockRejectedValue({
+      response: { data: { detail: "Cannot delete an event with existing bookings" } },
+    });
+    stubLocalStorage(token);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Manage events" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Jazz Evening" }));
+
+    expect(await screen.findByText("Cannot delete an event with existing bookings")).toBeInTheDocument();
+    expect(screen.getByText("Jazz Evening", { selector: "strong" })).toBeInTheDocument();
+    expect(api.delete).toHaveBeenCalledWith("/api/events/8");
   });
 });
