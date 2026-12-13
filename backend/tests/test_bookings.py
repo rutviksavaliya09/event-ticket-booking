@@ -116,3 +116,58 @@ def test_another_user_cannot_cancel(client, db_session, regular_user):
         headers=auth_header(other_token),
     )
     assert result.status_code == 403
+
+
+def test_complete_admin_user_booking_and_cancellation_flow(
+    client,
+    admin_user,
+    regular_user,
+):
+    admin_token = create_access_token(admin_user.id, "admin")
+    user_token = create_access_token(regular_user.id, "user")
+    created = client.post(
+        "/api/events",
+        json={
+            "event_code": "FLOW-1",
+            "name": "End-to-End Concert",
+            "venue": "City Arena",
+            "category": "Music",
+            "event_datetime": future_datetime().isoformat(),
+            "ticket_price": 400,
+            "available_seats": 5,
+        },
+        headers=auth_header(admin_token),
+    )
+    assert created.status_code == 201
+    event_id = created.json()["id"]
+
+    booked = client.post(
+        f"/api/events/{event_id}/book",
+        json={"tickets": 2},
+        headers=auth_header(user_token),
+    )
+    assert booked.status_code == 201
+    booking_id = booked.json()["id"]
+    assert booked.json()["total_price"] == 800
+
+    updated = client.put(
+        f"/api/events/{event_id}",
+        json={"ticket_price": 500},
+        headers=auth_header(admin_token),
+    )
+    assert updated.status_code == 200
+    assert client.get("/api/bookings/me", headers=auth_header(user_token)).json()[0]["total_price"] == 800
+
+    cancelled = client.post(
+        f"/api/bookings/{booking_id}/cancel",
+        headers=auth_header(user_token),
+    )
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    assert client.get("/api/events", headers=auth_header(user_token)).json()[0]["available_seats"] == 5
+
+    repeated = client.post(
+        f"/api/bookings/{booking_id}/cancel",
+        headers=auth_header(user_token),
+    )
+    assert repeated.status_code == 409

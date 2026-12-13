@@ -42,6 +42,44 @@ def test_duplicate_event_code_rejected(client, admin_user):
     assert client.post("/api/events", json=payload, headers=auth_header(token)).status_code == 409
 
 
+def test_update_event_and_reject_duplicate_code(client, admin_user):
+    token = create_access_token(admin_user.id, "admin")
+    headers = auth_header(token)
+    event_ids = []
+    for code in ["UPDATE-1", "UPDATE-2"]:
+        response = client.post(
+            "/api/events",
+            json={
+                "event_code": code,
+                "name": "Original",
+                "venue": "Main Hall",
+                "category": "Music",
+                "event_datetime": future_iso(),
+                "ticket_price": 100,
+                "available_seats": 10,
+            },
+            headers=headers,
+        )
+        event_ids.append(response.json()["id"])
+
+    updated = client.put(
+        f"/api/events/{event_ids[0]}",
+        json={"name": "Updated Event", "ticket_price": 125},
+        headers=headers,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Updated Event"
+    assert updated.json()["ticket_price"] == 125
+
+    duplicate = client.put(
+        f"/api/events/{event_ids[0]}",
+        json={"event_code": "UPDATE-2"},
+        headers=headers,
+    )
+    assert duplicate.status_code == 409
+    assert client.get("/api/events", headers=headers).json()[0]["event_code"] == "UPDATE-1"
+
+
 def test_search_filters(client, admin_user):
     token = create_access_token(admin_user.id, "admin")
     for code, name, venue, category, price in [

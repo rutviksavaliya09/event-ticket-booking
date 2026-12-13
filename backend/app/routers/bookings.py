@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
@@ -33,11 +33,19 @@ def book_event(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
     if aware_utc(event.event_datetime) <= datetime.now(timezone.utc):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Cannot book a past event")
-    if payload.tickets > event.available_seats:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Not enough seats available")
-
     try:
-        event.available_seats -= payload.tickets
+        seat_update = db.execute(
+            update(Event)
+            .where(
+                Event.id == event.id,
+                Event.available_seats >= payload.tickets,
+            )
+            .values(available_seats=Event.available_seats - payload.tickets)
+            .execution_options(synchronize_session=False)
+        )
+        if seat_update.rowcount != 1:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Not enough seats available")
+
         booking = Booking(
             user_id=current_user.id,
             event_id=event.id,
@@ -88,8 +96,24 @@ def cancel_booking(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Cannot cancel after the event has started")
 
     try:
-        booking.status = "cancelled"
-        event.available_seats += booking.tickets
+        cancellation = db.execute(
+            update(Booking)
+            .where(
+                Booking.id == booking.id,
+                Booking.user_id == current_user.id,
+                Booking.status == "confirmed",
+            )
+            .values(status="cancelled")
+            .execution_options(synchronize_session=False)
+        )
+        if cancellation.rowcount != 1:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Booking is already cancelled")
+        db.execute(
+            update(Event)
+            .where(Event.id == event.id)
+            .values(available_seats=Event.available_seats + booking.tickets)
+            .execution_options(synchronize_session=False)
+        )
         db.commit()
         db.refresh(booking)
         return booking

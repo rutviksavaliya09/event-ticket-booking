@@ -27,6 +27,19 @@ API documentation: http://localhost:8000/docs
 
 Set `DATABASE_URL` to use another SQLAlchemy database. The default is `sqlite:///./event_ticket.db`.
 
+## Create the first admin
+
+From the `backend` directory, run:
+
+```powershell
+python -m app.create_admin
+```
+
+The command prompts for the admin name, email, and a password of at least 12
+characters (password input is hidden). It creates a new admin account and will
+not promote an existing regular account. Sign in with that account, then use
+the Admin tab to create and manage events.
+
 ## Frontend setup
 
 ```powershell

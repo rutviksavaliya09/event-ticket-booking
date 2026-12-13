@@ -12,6 +12,12 @@ function readRole() {
   }
 }
 
+function toLocalDateTime(value) {
+  const timestamp = /[zZ]|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value}Z`;
+  const date = new Date(new Date(timestamp).getTime() - new Date(timestamp).getTimezoneOffset() * 60000);
+  return date.toISOString().slice(0, 16);
+}
+
 function Field({ label, ...props }) {
   return (
     <label className="block">
@@ -33,8 +39,17 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [editingEvent, setEditingEvent] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [filters, setFilters] = useState({ name: "", venue: "", category: "" });
+  const [filters, setFilters] = useState({
+    name: "",
+    venue: "",
+    category: "",
+    date_from: "",
+    date_to: "",
+    min_price: "",
+    max_price: "",
+  });
 
   useEffect(() => {
     if (token) {
@@ -46,7 +61,16 @@ export default function App() {
   async function loadEvents() {
     setLoading(true);
     try {
-      const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
+      const params = Object.fromEntries(
+        Object.entries(filters)
+          .filter(([, value]) => value)
+          .map(([field, value]) => [
+            field,
+            field === "date_from" || field === "date_to"
+              ? new Date(value).toISOString()
+              : value,
+          ]),
+      );
       const path = Object.keys(params).length ? "/api/events/search" : "/api/events";
       const response = await api.get(path, { params });
       setEvents(response.data);
@@ -134,25 +158,40 @@ export default function App() {
 
   async function saveEvent(event) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const data = {
       event_code: form.get("event_code"),
       name: form.get("name"),
       venue: form.get("venue"),
       category: form.get("category"),
-      event_datetime: form.get("event_datetime"),
+      event_datetime: new Date(form.get("event_datetime")).toISOString(),
       ticket_price: Number(form.get("ticket_price")),
       available_seats: Number(form.get("available_seats")),
     };
     try {
-      await api.post("/api/events", data);
-      event.currentTarget.reset();
-      setMessage("Event created");
+      if (editingEvent) {
+        await api.put(`/api/events/${editingEvent.id}`, data);
+        setMessage("Event updated");
+      } else {
+        await api.post("/api/events", data);
+        setMessage("Event created");
+      }
+      formElement.reset();
+      setEditingEvent(null);
       setView("events");
       await loadEvents();
     } catch (error) {
-      setMessage(error.response?.data?.detail || "Could not create event");
+      setMessage(error.response?.data?.detail || "Could not save event");
     }
+  }
+
+  function startEditingEvent(event) {
+    setEditingEvent({
+      ...event,
+      localDateTime: toLocalDateTime(event.event_datetime),
+    });
+    setView("admin");
   }
 
   async function addSeats(eventId) {
@@ -228,7 +267,33 @@ export default function App() {
                   onChange={(event) => setFilters({ ...filters, [field]: event.target.value })}
                 />
               ))}
-              <button className="mt-6 h-10 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white" onClick={loadEvents}>
+              <Field
+                label="From date"
+                type="datetime-local"
+                value={filters.date_from}
+                onChange={(event) => setFilters({ ...filters, date_from: event.target.value })}
+              />
+              <Field
+                label="To date"
+                type="datetime-local"
+                value={filters.date_to}
+                onChange={(event) => setFilters({ ...filters, date_to: event.target.value })}
+              />
+              <Field
+                label="Minimum price"
+                type="number"
+                min="0"
+                value={filters.min_price}
+                onChange={(event) => setFilters({ ...filters, min_price: event.target.value })}
+              />
+              <Field
+                label="Maximum price"
+                type="number"
+                min="0"
+                value={filters.max_price}
+                onChange={(event) => setFilters({ ...filters, max_price: event.target.value })}
+              />
+              <button className="h-10 self-end rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white" onClick={loadEvents}>
                 Search
               </button>
             </div>
@@ -256,6 +321,7 @@ export default function App() {
                     </div>
                     {role === "admin" && (
                       <div className="mt-3 flex gap-2 border-t pt-3 text-sm">
+                        <button className="text-indigo-600" onClick={() => startEditingEvent(event)}>Edit</button>
                         <button className="text-indigo-600" onClick={() => addSeats(event.id)}>Add seats</button>
                         <button className="ml-auto text-red-600" onClick={() => deleteEvent(event.id)}>Delete</button>
                       </div>
@@ -293,16 +359,32 @@ export default function App() {
 
         {view === "admin" && role === "admin" && (
           <>
-            <h1 className="mb-5 text-2xl font-bold">Create Event</h1>
-            <form onSubmit={saveEvent} className="grid gap-4 rounded-xl bg-white p-5 shadow-sm md:grid-cols-2">
-              <Field label="Event code" name="event_code" required />
-              <Field label="Name" name="name" required />
-              <Field label="Venue" name="venue" required />
-              <Field label="Category" name="category" required />
-              <Field label="Date and time" name="event_datetime" type="datetime-local" required />
-              <Field label="Ticket price" name="ticket_price" type="number" min="0.01" step="0.01" required />
-              <Field label="Available seats" name="available_seats" type="number" min="0" step="1" required />
-              <button className="mt-6 h-10 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white">Create event</button>
+            <h1 className="mb-5 text-2xl font-bold">{editingEvent ? "Edit Event" : "Create Event"}</h1>
+            <form key={editingEvent?.id || "create"} onSubmit={saveEvent} className="grid gap-4 rounded-xl bg-white p-5 shadow-sm md:grid-cols-2">
+              <Field label="Event code" name="event_code" defaultValue={editingEvent?.event_code} required />
+              <Field label="Name" name="name" defaultValue={editingEvent?.name} required />
+              <Field label="Venue" name="venue" defaultValue={editingEvent?.venue} required />
+              <Field label="Category" name="category" defaultValue={editingEvent?.category} required />
+              <Field label="Date and time" name="event_datetime" type="datetime-local" defaultValue={editingEvent?.localDateTime} required />
+              <Field label="Ticket price" name="ticket_price" type="number" min="0.01" step="0.01" defaultValue={editingEvent?.ticket_price} required />
+              <Field label="Available seats" name="available_seats" type="number" min="0" step="1" defaultValue={editingEvent?.available_seats} required />
+              <div className="mt-6 flex gap-3">
+                <button className="h-10 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white">
+                  {editingEvent ? "Save changes" : "Create event"}
+                </button>
+                {editingEvent && (
+                  <button
+                    type="button"
+                    className="h-10 rounded-lg border px-4 text-sm"
+                    onClick={() => {
+                      setEditingEvent(null);
+                      setView("events");
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
             </form>
           </>
         )}

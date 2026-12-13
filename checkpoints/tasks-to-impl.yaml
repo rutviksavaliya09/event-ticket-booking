@@ -1,11 +1,11 @@
 metadata:
-  generated: "2026-12-12"
+  generated: "2026-12-13"
   source_tasks: "Incubyte assessment project plan"
-  last_updated: "2026-12-12"
+  last_updated: "2026-12-13"
 
 summary:
-  total_tasks: 8
-  completed_tasks: 8
+  total_tasks: 10
+  completed_tasks: 10
   in_progress_tasks: 0
   pending_tasks: 0
   completion_percentage: 100.0
@@ -26,11 +26,11 @@ tasks:
       build_passed: true
       test_results:
         command: "python -m pytest -v"
-        passed: 10
+        passed: 14
         failed: 0
         skipped: 0
         failures: []
-      notes: "Core schema exercised through tests"
+      notes: "Core schema exercised through API tests"
   - task_id: "T002"
     description: "Implement JWT authentication"
     status: "completed"
@@ -46,7 +46,7 @@ tasks:
       build_passed: true
       test_results:
         command: "python -m pytest -v"
-        passed: 10
+        passed: 14
         failed: 0
         skipped: 0
         failures: []
@@ -58,16 +58,16 @@ tasks:
       files_changed:
         - file: "backend/app/routers/events.py"
           change_type: "created"
-          description: "Event endpoints and authorization"
+          description: "Event endpoints, authorization, search, and update"
     verification:
       build_passed: true
       test_results:
         command: "python -m pytest -v"
-        passed: 10
+        passed: 14
         failed: 0
         skipped: 0
         failures: []
-      notes: ""
+      notes: "Event creation, duplicate checks, update, and search covered"
   - task_id: "T004"
     description: "Implement booking and cancellation transactions"
     status: "completed"
@@ -75,33 +75,33 @@ tasks:
       files_changed:
         - file: "backend/app/routers/bookings.py"
           change_type: "created"
-          description: "Booking, history, and cancellation endpoints"
+          description: "Atomic booking, history, and cancellation endpoints"
     verification:
       build_passed: true
       test_results:
         command: "python -m pytest -v"
-        passed: 10
+        passed: 14
         failed: 0
         skipped: 0
         failures: []
-      notes: ""
+      notes: "Seat availability, price snapshots, ownership, and one-time restoration tested"
   - task_id: "T005"
-    description: "Create React SPA"
+    description: "Create React SPA and event management UI"
     status: "completed"
     implementation:
       files_changed:
         - file: "frontend/src/App.jsx"
           change_type: "created"
-          description: "Auth, events, bookings, and admin UI"
+          description: "Auth, event search/edit, bookings, and admin UI"
     verification:
       build_passed: true
       test_results:
         command: "npm test"
-        passed: 1
+        passed: 2
         failed: 0
         skipped: 0
         failures: []
-      notes: "Frontend build and HTTP home-page probe passed"
+      notes: "Vite production build also passed"
   - task_id: "T006"
     description: "Create backend tests"
     status: "completed"
@@ -109,12 +109,12 @@ tasks:
       files_changed:
         - file: "backend/tests/"
           change_type: "created"
-          description: "Authentication, event, and booking tests"
+          description: "Auth, admin, event, and booking tests"
     verification:
       build_passed: true
       test_results:
         command: "python -m pytest -v"
-        passed: 10
+        passed: 14
         failed: 0
         skipped: 0
         failures: []
@@ -125,13 +125,13 @@ tasks:
     implementation:
       files_changed:
         - file: "README.md"
-          change_type: "created"
-          description: "Project overview and setup instructions"
+          change_type: "modified"
+          description: "Document first-admin bootstrap and local run instructions"
     verification:
       build_passed: true
       test_results:
         command: "python -m pytest -v"
-        passed: 10
+        passed: 14
         failed: 0
         skipped: 0
         failures: []
@@ -142,31 +142,72 @@ tasks:
     implementation:
       files_changed:
         - file: "TEST_REPORT.md"
-          change_type: "created"
-          description: "Backend test and runtime probe evidence"
+          change_type: "modified"
+          description: "Record latest backend and frontend results"
     verification:
       build_passed: true
       test_results:
         command: "python -m pytest -v"
-        passed: 10
+        passed: 14
         failed: 0
         skipped: 0
         failures: []
       notes: ""
+  - task_id: "T009"
+    description: "Add secure first-admin setup and event edit controls"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "backend/app/create_admin.py"
+          change_type: "created"
+          description: "Interactive initial admin setup with hidden password input"
+        - file: "frontend/src/App.jsx"
+          change_type: "modified"
+          description: "Admin event editing and date/price filters"
+    verification:
+      build_passed: true
+      test_results:
+        command: "python -m pytest -v"
+        passed: 14
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Admin bootstrap protections and event update verified"
+  - task_id: "T010"
+    description: "Make seat decrement and restoration atomic"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "backend/app/routers/bookings.py"
+          change_type: "modified"
+          description: "Conditional database updates prevent overselling and duplicate seat restoration"
+    verification:
+      build_passed: true
+      test_results:
+        command: "python -m pytest -v"
+        passed: 14
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Booking limits and cancellation regression tests pass"
 
 pending_tasks: []
 untracked_changes: []
 traceability_chain:
   - chain_id: "TRACE-001"
-    requirement: "Authentication, events, bookings"
+    requirement: "Authentication, event management, booking, cancellation, and React SPA"
     plan_phase: "Phases 1-8"
-    tasks: ["T001", "T002", "T003", "T004", "T005", "T006", "T007", "T008"]
-    files: ["backend/", "frontend/", "README.md", "TEST_REPORT.md"]
+    plan_item: "Assessment execution plan"
+    tasks: ["T001", "T002", "T003", "T004", "T005", "T006", "T007", "T008", "T009", "T010"]
+    files:
+      - "backend/"
+      - "frontend/"
+      - "README.md"
+      - "TEST_REPORT.md"
     status: "complete"
 
 validation:
   passed: true
   errors: []
-  warnings:
-    - "Frontend npm validation was not run because Node.js is absent"
+  warnings: []
   blocking_issues: []
