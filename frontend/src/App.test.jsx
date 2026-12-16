@@ -87,6 +87,47 @@ describe("App", () => {
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/events/manage"));
   });
 
+  it("shows registered users and their booking details to admins", async () => {
+    const token = "header.eyJyb2xlIjoiYWRtaW4ifQ==.signature";
+    api.get.mockImplementation((path) => Promise.resolve({
+      data: path === "/api/users/manage"
+        ? [{
+            id: 12,
+            name: "Jordan Lee",
+            email: "jordan@example.com",
+            role: "user",
+            created_at: "2026-01-02T10:00:00",
+            bookings: [{
+              id: 31,
+              tickets: 3,
+              total_price: 1350,
+              booked_at: "2026-01-03T11:00:00",
+              status: "confirmed",
+              event: {
+                id: 8,
+                event_code: "EVT-8",
+                name: "Jazz Evening",
+                venue: "City Hall",
+                event_datetime: "2027-01-02T18:00:00",
+              },
+            }],
+          }]
+        : [],
+    }));
+    stubLocalStorage(token);
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Manage users" }));
+
+    expect(await screen.findByRole("heading", { name: "Manage users" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Jordan Lee" })).toBeInTheDocument();
+    expect(screen.getByText("jordan@example.com")).toBeInTheDocument();
+    expect(screen.getByText("Jazz Evening")).toBeInTheDocument();
+    expect(screen.getByText("3", { selector: "td" })).toBeInTheDocument();
+    expect(screen.getByText("₹1,350", { selector: "td" })).toBeInTheDocument();
+    expect(api.get).toHaveBeenCalledWith("/api/users/manage");
+  });
+
   it("shows event details and disables booking when no seats remain", async () => {
     const token = "header.eyJyb2xlIjoidXNlciJ9.signature";
     api.get.mockResolvedValue({

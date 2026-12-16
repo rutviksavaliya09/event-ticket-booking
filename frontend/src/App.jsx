@@ -53,6 +53,7 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [events, setEvents] = useState([]);
   const [managedEvents, setManagedEvents] = useState([]);
+  const [managedUsers, setManagedUsers] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [editingEvent, setEditingEvent] = useState(null);
   const [viewingEvent, setViewingEvent] = useState(null);
@@ -74,6 +75,8 @@ export default function App() {
       loadEvents();
     } else if (token && view === "manage" && role === "admin") {
       loadManagedEvents();
+    } else if (token && view === "users" && role === "admin") {
+      loadManagedUsers();
     } else if (token && view === "bookings") {
       loadBookings();
     }
@@ -110,6 +113,18 @@ export default function App() {
       setManagedEvents(response.data);
     } catch (error) {
       setMessage(error.response?.data?.detail || "Unable to load managed events");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadManagedUsers() {
+    setLoading(true);
+    try {
+      const response = await api.get("/api/users/manage");
+      setManagedUsers(response.data);
+    } catch (error) {
+      setMessage(error.response?.data?.detail || "Unable to load users");
     } finally {
       setLoading(false);
     }
@@ -337,15 +352,23 @@ export default function App() {
             <button className={view === "events" ? "nav-link active" : "nav-link"} onClick={() => { setView("events"); setEditingEvent(null); }}>Explore events</button>
             <button className={view === "bookings" ? "nav-link active" : "nav-link"} onClick={() => setView("bookings")}>My bookings</button>
             {role === "admin" && (
-              <button
-                className={view === "admin" || view === "manage" ? "nav-link active" : "nav-link"}
-                onClick={() => {
-                  setEditingEvent(null);
-                  setView("manage");
-                }}
-              >
-                Manage events
-              </button>
+              <>
+                <button
+                  className={view === "admin" || view === "manage" ? "nav-link active" : "nav-link"}
+                  onClick={() => {
+                    setEditingEvent(null);
+                    setView("manage");
+                  }}
+                >
+                  Manage events
+                </button>
+                <button
+                  className={view === "users" ? "nav-link active" : "nav-link"}
+                  onClick={() => setView("users")}
+                >
+                  Manage users
+                </button>
+              </>
             )}
           </nav>
           <div className="header-account">
@@ -626,6 +649,87 @@ export default function App() {
                   </dl>
                 </section>
               </div>
+            )}
+          </>
+        )}
+
+        {view === "users" && role === "admin" && (
+          <>
+            <section className="page-heading manage-heading">
+              <div>
+                <span className="eyebrow">ADMINISTRATION</span>
+                <h1>Manage users</h1>
+                <p>Review registered accounts and the tickets they have booked.</p>
+              </div>
+              <span className="manage-count">
+                {loading ? "Loading users..." : `${managedUsers.length} ${managedUsers.length === 1 ? "user" : "users"}`}
+              </span>
+            </section>
+            {loading ? (
+              <div className="manage-loading" role="status">Loading users and bookings...</div>
+            ) : managedUsers.length === 0 ? (
+              <div className="manage-empty">
+                <h2>No users yet</h2>
+                <p>Registered accounts will appear here.</p>
+              </div>
+            ) : (
+              <section className="managed-user-list" aria-label="Registered users">
+                {managedUsers.map((user) => {
+                  const userBookings = user.bookings || [];
+                  const ticketCount = userBookings.reduce((total, booking) => total + booking.tickets, 0);
+                  return (
+                    <article className="managed-user-card" key={user.id}>
+                      <header className="managed-user-header">
+                        <div>
+                          <h2>{user.name}</h2>
+                          <p>{user.email}</p>
+                          <span className="managed-user-joined">Registered {formatEventDate(user.created_at)}</span>
+                        </div>
+                        <div className="managed-user-summary">
+                          <span className={`managed-user-role role-${user.role}`}>{user.role}</span>
+                          <span>{userBookings.length} {userBookings.length === 1 ? "booking" : "bookings"}</span>
+                          <span>{ticketCount} {ticketCount === 1 ? "ticket" : "tickets"}</span>
+                        </div>
+                      </header>
+                      {userBookings.length === 0 ? (
+                        <p className="managed-user-no-bookings">No bookings yet.</p>
+                      ) : (
+                        <div className="manage-table-scroll">
+                          <table className="manage-table user-bookings-table" aria-label={`Bookings for ${user.name}`}>
+                            <thead>
+                              <tr>
+                                <th scope="col">Event</th>
+                                <th scope="col">Tickets</th>
+                                <th scope="col">Total paid</th>
+                                <th scope="col">Booked at</th>
+                                <th scope="col">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {userBookings.map((booking) => (
+                                <tr key={booking.id}>
+                                  <td data-label="Event">
+                                    <strong>{booking.event.name}</strong>
+                                    <span className="manage-event-code">
+                                      {booking.event.event_code} · {booking.event.venue} · {formatEventDate(booking.event.event_datetime)}
+                                    </span>
+                                  </td>
+                                  <td data-label="Tickets">{booking.tickets}</td>
+                                  <td data-label="Total paid">₹{Number(booking.total_price).toLocaleString("en-IN")}</td>
+                                  <td data-label="Booked at">{formatEventDate(booking.booked_at)}</td>
+                                  <td data-label="Status">
+                                    <span className={`status-pill status-${booking.status}`}>{booking.status}</span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </section>
             )}
           </>
         )}

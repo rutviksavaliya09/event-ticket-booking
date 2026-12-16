@@ -1,11 +1,12 @@
 # Event Ticket Booking System
 
-A full-stack event discovery and ticket booking application built with FastAPI, SQLite, SQLAlchemy, React, and Tailwind CSS.
+A full-stack event discovery and ticket booking application built with FastAPI, SQLAlchemy, React, and Tailwind CSS. SQLite is the local default; MySQL is supported through SQLAlchemy and PyMySQL.
 
 ## Features
 
 - JWT registration and login
 - Admin event management table with all events, search, details, editing, deletion, and seat additions
+- Admin-only user directory with registration details and each user's booking history
 - Upcoming-event listing and filtered search
 - Atomic booking and seat decrement
 - User booking history
@@ -27,7 +28,23 @@ uvicorn app.main:app --reload
 
 API documentation: http://localhost:8000/docs
 
-Set `DATABASE_URL` to use another SQLAlchemy database. The default is `sqlite:///./event_ticket.db`.
+### Database configuration
+
+The local default is `sqlite:///./event_ticket.db`. To use MySQL, first create a
+database (for example, `event_ticket`) on your MySQL server, then set
+`DATABASE_URL` before starting the backend. In PowerShell:
+
+```powershell
+$env:DATABASE_URL = "mysql+pymysql://<username>:<password>@localhost:3306/event_ticket"
+uvicorn app.main:app --reload
+```
+
+Replace the placeholders with your MySQL account details. Keep real credentials
+out of source control; special characters in a username or password must be URL
+encoded. The app creates missing tables at startup, but `create_all` does not
+copy existing SQLite data or migrate an existing schema. Export/import existing
+records separately if you need to preserve them. Leave `DATABASE_URL` unset to
+continue using the SQLite local default.
 
 ## Create the first admin
 
@@ -77,6 +94,7 @@ npm run build
 | GET | `/api/events` | Authenticated |
 | GET | `/api/events/search` | Authenticated |
 | GET | `/api/events/manage` | Admin |
+| GET | `/api/users/manage` | Admin |
 | POST | `/api/events` | Admin |
 | PUT | `/api/events/{id}` | Admin |
 | DELETE | `/api/events/{id}` | Admin |

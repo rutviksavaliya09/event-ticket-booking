@@ -1,16 +1,10 @@
-.venv/
-venv/
-__pycache__/
 *.py[cod]
-.pytest_cache/
 .coverage
 htmlcov/
-dist/
 build/
-node_modules/
-.env
 event_ticket.db
 test_event_ticket.db
 *.bundle
 .tsupgrader/
+backend/chroma_store/
 
